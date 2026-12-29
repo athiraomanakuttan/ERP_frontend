@@ -79,3 +79,24 @@ body,
   background-color: rgb(var(--color-border));
   border-radius: 9999px;
 }
+
+/* Task cards respond to the actual list width, not only the window width. */
+.ems-task-card { container-type: inline-size; position: relative; }
+.ems-task-card:has([data-assignee-menu][open]) { z-index: 20; }
+.ems-task-card-grid { display: grid; grid-template-columns: minmax(0, 1fr); }
+.ems-task-card-meta { border-top-width: 1px; padding-top: 0.65rem; }
+@container (min-width: 580px) {
+  .ems-task-card-grid { grid-template-columns: minmax(0, 1fr) minmax(14rem, 35%); }
+  .ems-task-card-main { grid-column: 1; grid-row: 1; }
+  .ems-task-card-meta { grid-column: 1; grid-row: 2; border-top-width: 0; padding-top: 0; }
+  .ems-task-card-time { grid-column: 2; grid-row: 1 / span 2; }
+  .ems-assignee-popover { position: absolute; top: 100%; left: 0; z-index: 40; }
+}
+@container (min-width: 850px) {
+  .ems-task-card-grid { grid-template-columns: minmax(0, 1fr) minmax(8rem, 17%) minmax(17rem, 33%); }
+  .ems-task-card-meta { grid-column: 2; grid-row: 1; border-inline-start-width: 1px; padding-inline-start: 1rem; }
+  .ems-task-card-time { grid-column: 3; grid-row: 1; border-inline-start-width: 1px; padding-inline-start: 1rem; }
+}
+@container (min-width: 850px) {
+  .ems-task-card-meta { align-content: center; align-items: flex-start; flex-direction: column; justify-content: center; }
+}
