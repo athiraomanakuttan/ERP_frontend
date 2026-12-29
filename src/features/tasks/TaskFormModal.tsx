@@ -88,6 +88,7 @@ export function TaskFormModal({ isOpen, onClose, task, defaultProjectId, canAssi
       queryClient.invalidateQueries({ queryKey: ['tasks-summary'] });
       queryClient.invalidateQueries({ queryKey: ['analytics-report'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      for (const key of ['current-timer','task-total-time','projects','work-time']) queryClient.invalidateQueries({ queryKey: [key] });
       onClose();
     },
   });

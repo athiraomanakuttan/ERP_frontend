@@ -115,7 +115,7 @@ export interface WorkSession {
   startTime: string;
   endTime?: string | null;
   durationSeconds?: number | null;
-  endReason?: 'manual_pause' | 'checkout' | 'break_start' | 'task_completed' | 'manual_entry' | 'logout';
+  endReason?: 'manual_pause' | 'checkout' | 'break_start' | 'task_completed' | 'task_closed' | 'stale_checkout' | 'attendance_corrected' | 'manual_entry' | 'logout';
   entryType: 'automatic' | 'manual';
   manualReason?: string;
   createdBy?: EmployeeRef | string | null;

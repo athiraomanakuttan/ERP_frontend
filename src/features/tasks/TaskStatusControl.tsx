@@ -27,15 +27,19 @@ const SELECTABLE_STATUSES: { value: TaskStatus; label: string }[] = [
 export function TaskStatusControl({ task, canEdit = false, canApprove = false, canReject = false, currentEmployeeId, isAdmin = false }: { task: Task; canEdit?: boolean; canApprove?: boolean; canReject?: boolean; currentEmployeeId?: string; isAdmin?: boolean }) {
   const queryClient = useQueryClient();
 
+  const refresh = () => Promise.all(['tasks','tasks-summary','analytics-report','dashboard','current-timer','task-total-time','projects','work-time'].map(key => queryClient.invalidateQueries({ queryKey: [key] })));
   const statusMutation = useMutation({
     mutationFn: (status: TaskStatus) => changeTaskStatus(task._id, status),
-    onSuccess: () => Promise.all([queryClient.invalidateQueries({ queryKey: ['tasks'] }), queryClient.invalidateQueries({ queryKey: ['tasks-summary'] }), queryClient.invalidateQueries({ queryKey: ['analytics-report'] }), queryClient.invalidateQueries({ queryKey: ['dashboard'] })]),
+    onSettled: refresh,
   });
 
   const approvalMutation = useMutation({
     mutationFn: (decision: 'approve' | 'reopen') => decideTaskApproval(task._id, decision),
-    onSuccess: () => Promise.all([queryClient.invalidateQueries({ queryKey: ['tasks'] }), queryClient.invalidateQueries({ queryKey: ['tasks-summary'] }), queryClient.invalidateQueries({ queryKey: ['analytics-report'] }), queryClient.invalidateQueries({ queryKey: ['dashboard'] })]),
+    onSettled: refresh,
   });
+
+  const mutationError = (statusMutation.error ?? approvalMutation.error) as { response?: { data?: { message?: string } }; message?: string } | null;
+  const errorText = mutationError ? mutationError.response?.data?.message ?? mutationError.message ?? 'Could not update task. Refresh and try again.' : '';
 
   const pendingApproverId = typeof task.pendingApprover === 'string' ? task.pendingApprover : task.pendingApprover?._id;
   const submittedById = typeof task.submittedBy === 'string' ? task.submittedBy : task.submittedBy?._id;
@@ -61,6 +65,7 @@ export function TaskStatusControl({ task, canEdit = false, canApprove = false, c
             Reopen
           </Button>
         )}
+        {errorText && <span role="alert" className="text-xs text-red-600 dark:text-red-400">{errorText}</span>}
       </div>
     );
   }
@@ -77,6 +82,7 @@ export function TaskStatusControl({ task, canEdit = false, canApprove = false, c
       <Badge tone={STATUS_TONE[task.status]}>{task.status.replace('_', ' ')}</Badge>
       <Select
         value=""
+        disabled={statusMutation.isPending}
         onChange={(e) => e.target.value && statusMutation.mutate(e.target.value as TaskStatus)}
         className="w-36 text-xs"
       >
@@ -87,6 +93,7 @@ export function TaskStatusControl({ task, canEdit = false, canApprove = false, c
           </option>
         ))}
       </Select>
+      {errorText && <span role="alert" className="text-xs text-red-600 dark:text-red-400">{errorText}</span>}
     </div>
   );
 }

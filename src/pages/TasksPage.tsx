@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/atoms/Button';
 import { IconButton } from '@/components/atoms/IconButton';
-import { Pencil, Trash2, Plus, Clock3, PlusCircle, Search, RotateCcw, CalendarDays } from 'lucide-react';
+import { Pencil, Trash2, Plus, Clock3, Search, RotateCcw, CalendarDays } from 'lucide-react';
 import { Input } from '@/components/atoms/Input';
 import { Select } from '@/components/atoms/Select';
 import { Checkbox } from '@/components/atoms/Checkbox';
@@ -14,10 +14,12 @@ import { listTasks, deleteTask, getTaskFilterOptions, getTaskSummary, TaskListPa
 import { TaskFormModal } from '@/features/tasks/TaskFormModal';
 import { TaskStatusControl } from '@/features/tasks/TaskStatusControl';
 import { TaskTimerButton } from '@/features/tasks/TaskTimerButton';
+import { TaskAssignees, employeeDisplayName } from '@/features/tasks/TaskAssignees';
+import { TaskTeamTimePanel } from '@/features/tasks/TaskTeamTimePanel';
 import { SelfManualWorkTimeModal } from '@/features/workTime/SelfManualWorkTimeModal';
 import { useCurrentTimer } from '@/features/tasks/useCurrentTimer';
 import { useAppSelector } from '@/store/hooks';
-import { Task, TaskStatus, TaskPriority, EmployeeRef } from '@/types/entities';
+import { Task, TaskStatus, TaskPriority } from '@/types/entities';
 
 const PAGE_SIZE = 10;
 
@@ -57,12 +59,6 @@ const PRIORITY_STYLE: Record<TaskPriority, string> = {
   urgent: 'bg-rose-100 text-rose-800 dark:bg-rose-500/15 dark:text-rose-300',
 };
 
-function formatDuration(seconds = 0) {
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  return h > 0 ? `${h}h ${m}m` : `${m}m`;
-}
-
 function dueLabel(date?: string) {
   if (!date) return { primary: 'No due date', secondary: '', overdue: false };
   const due = new Date(date);
@@ -75,10 +71,6 @@ function dueLabel(date?: string) {
     secondary: days < 0 ? `${Math.abs(days)} day${Math.abs(days) === 1 ? '' : 's'} overdue` : days === 0 ? 'Due today' : `${days} day${days === 1 ? '' : 's'} left`,
     overdue: days < 0,
   };
-}
-
-function initials(person: EmployeeRef) {
-  return `${person.firstName?.[0] ?? ''}${person.lastName?.[0] ?? ''}`.toUpperCase();
 }
 
 export function TasksPage() {
@@ -108,7 +100,7 @@ export function TasksPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Task | null>(null);
   const [deleting, setDeleting] = useState<Task | null>(null);
-  const [manualTimeTask, setManualTimeTask] = useState<Task | null>(null);
+  const [timeDialog, setTimeDialog] = useState<{ task: Task; mode: 'manual' | 'history' } | null>(null);
 
   const debouncedSearch = useDebouncedValue(searchInput, 400);
 
@@ -123,7 +115,7 @@ export function TasksPage() {
     ? projects.filter((project) => project.clientCompany === companyFilter)
     : projects;
 
-  const { data: currentTimer } = useCurrentTimer();
+  const { data: currentTimer, isError: currentTimerError } = useCurrentTimer();
 
   const baseParams = useMemo<TaskListParams>(() => ({
     search: debouncedSearch || undefined,
@@ -146,6 +138,7 @@ export function TasksPage() {
     queryKey: ['tasks', listParams],
     queryFn: () => listTasks(listParams),
     placeholderData: keepPreviousData,
+    refetchInterval: canViewAllWorkTime ? 20_000 : false,
   });
 
   const summaryQuery = useQuery({
@@ -162,6 +155,7 @@ export function TasksPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tasks'] });
       queryClient.invalidateQueries({ queryKey: ['tasks-summary'] });
+      for (const key of ['current-timer','task-total-time','projects','work-time','analytics-report','dashboard']) queryClient.invalidateQueries({ queryKey: [key] });
       setDeleting(null);
     },
   });
@@ -316,70 +310,62 @@ export function TasksPage() {
             )}
 
             {tasks.map((task) => {
-              const assignedPeople = task.assignees.filter((a): a is EmployeeRef => typeof a !== 'string');
-              const isAssignedToCurrentUser = Boolean(currentEmployeeId && task.assignees.some((a) => (typeof a === 'string' ? a : a._id) === currentEmployeeId));
+              const isAssignedToCurrentUser = Boolean(currentEmployeeId && task.assignees.some(a => a && (typeof a === 'string' ? a : a._id) === currentEmployeeId));
               const due = dueLabel(task.dueDate);
-              const projectName = typeof task.project === 'string' ? 'Project' : task.project.name;
-
+              const projectName = typeof task.project === 'string' ? 'Project' : task.project?.name ?? 'Project';
+              const showTeamTime = canViewAllWorkTime;
+              const showPersonalTime = isAssignedToCurrentUser && Boolean(currentEmployeeId);
+              const creator = employeeDisplayName(task.createdBy) ?? (typeof task.createdBy === 'string' ? employeeDisplayName(task.assignees.find(person => person && typeof person !== 'string' && person._id === task.createdBy)) : null);
               return (
-                <article key={task._id} className={`rounded-2xl border border-line border-l-[3px] ${STATUS_EDGE[task.status]} bg-surface p-4 shadow-sm transition hover:-translate-y-[1px] hover:shadow-panel`}>
-                  <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_150px_150px] xl:grid-cols-[minmax(0,1fr)_170px_190px]">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-start gap-2">
+                <article key={task._id} className={`ems-task-card rounded-2xl border border-line border-l-[3px] ${STATUS_EDGE[task.status]} bg-surface p-4 shadow-sm transition-shadow hover:shadow-panel`}>
+                  <div className="ems-task-card-grid gap-3.5">
+                    <div className="ems-task-card-main min-w-0">
+                      <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">
-                          <h3 className="truncate font-semibold text-heading">{task.title}</h3>
-                          <p className="mt-0.5 text-xs text-subtle">{projectName}</p>
+                          <h3 className="break-words text-base font-bold leading-snug text-heading">{task.title}</h3>
+                          <p className="mt-0.5 break-words text-xs text-subtle">{projectName}</p>
                         </div>
-                        <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold capitalize ${PRIORITY_STYLE[task.priority]}`}>{task.priority}</span>
+                        {(canEdit || canDelete) && (
+                          <div className="flex shrink-0 items-center gap-1">
+                            {canEdit && <IconButton onClick={() => { setEditing(task); setModalOpen(true); }} aria-label="Edit task"><Pencil className="h-4 w-4" /></IconButton>}
+                            {canDelete && <IconButton onClick={() => setDeleting(task)} aria-label="Delete task"><Trash2 className="h-4 w-4" /></IconButton>}
+                          </div>
+                        )}
                       </div>
-
                       {task.description && <p className="mt-2 line-clamp-2 text-sm leading-5 text-subtle">{task.description}</p>}
-
-                      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+                      <div className="mt-3 flex flex-wrap items-center gap-2">
                         <TaskStatusControl task={task} canEdit={canEdit || isAssignedToCurrentUser} canApprove={canApprove} canReject={canReject} currentEmployeeId={currentEmployeeId} isAdmin={Boolean(currentUser?.isAdmin)} />
+                      </div>
+                      <div className="mt-3 space-y-2">
+                        <TaskAssignees assignees={task.assignees} showNames={showTeamTime} />
+                        {showTeamTime && (
+                          <p className="text-[11px] text-subtle"><span className="font-medium">Created by:</span> <span className="text-heading">{creator ?? 'Not recorded'}</span></p>
+                        )}
+                      </div>
+                    </div>
 
-                        <div className="flex items-center -space-x-2" title={assignedPeople.map((p) => `${p.firstName} ${p.lastName ?? ''}`.trim()).join(', ')}>
-                          {assignedPeople.slice(0, 3).map((person) => (
-                            <span key={person._id} className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-surface bg-primary-100 text-[10px] font-semibold text-primary-700 dark:bg-primary-500/20 dark:text-primary-200">
-                              {initials(person)}
-                            </span>
-                          ))}
-                          {assignedPeople.length > 3 && <span className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-surface bg-muted text-[10px] font-semibold text-subtle">+{assignedPeople.length - 3}</span>}
-                          {assignedPeople.length === 0 && <span className="text-xs text-faint">No assignees</span>}
+                    <div className="ems-task-card-meta flex min-w-0 flex-wrap items-center gap-2.5 min-[850px]:content-center">
+                      <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold capitalize ${PRIORITY_STYLE[task.priority]}`}>{task.priority}</span>
+                      <div className="flex min-w-0 items-start gap-1.5">
+                        <CalendarDays className={`mt-0.5 h-4 w-4 shrink-0 ${due.overdue ? 'text-red-500' : 'text-faint'}`} />
+                        <div className="min-w-0">
+                          <p className={`text-xs font-medium leading-snug ${due.overdue ? 'text-red-600 dark:text-red-400' : 'text-heading'}`}>{due.primary}</p>
+                          {due.secondary && <p className={`mt-0.5 text-[11px] ${due.overdue ? 'text-red-500' : 'text-subtle'}`}>{due.secondary}</p>}
                         </div>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 lg:flex-col lg:items-start lg:justify-center">
-                      <CalendarDays className={`h-4 w-4 shrink-0 ${due.overdue ? 'text-red-500' : 'text-faint'}`} />
-                      <div>
-                        <p className={`text-sm font-medium ${due.overdue ? 'text-red-600 dark:text-red-400' : 'text-heading'}`}>{due.primary}</p>
-                        {due.secondary && <p className={`text-xs ${due.overdue ? 'text-red-500' : 'text-faint'}`}>{due.secondary}</p>}
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-end gap-2 lg:flex-col lg:items-end lg:justify-center">
-                      {canViewAllWorkTime && (
-                        <button type="button" onClick={() => navigate(`/work-time?task=${task._id}`)} className="inline-flex items-center gap-1.5 text-xs font-medium text-primary-600 hover:underline dark:text-primary-400" title="View work sessions">
-                          <Clock3 className="h-3.5 w-3.5" /> {formatDuration(task.totalWorkedSeconds ?? 0)} worked
-                        </button>
+                    <div className="ems-task-card-time flex min-w-0 flex-col justify-center gap-2">
+                      {showTeamTime && <TaskTeamTimePanel totalSeconds={task.totalWorkedSeconds} assigneeCount={task.assignees.length} onHistory={() => navigate(`/work-time?task=${task._id}`)} />}
+                      {showPersonalTime && currentEmployeeId && (
+                        <TaskTimerButton
+                          taskId={task._id} employeeId={currentEmployeeId} currentTimer={currentTimer}
+                          currentTimerError={currentTimerError} status={task.status}
+                          onManualTime={() => setTimeDialog({ task, mode: 'manual' })}
+                          onHistory={() => setTimeDialog({ task, mode: 'history' })}
+                        />
                       )}
-
-                      {isAssignedToCurrentUser && currentEmployeeId ? (
-                        <div className="flex flex-wrap items-center justify-end gap-1.5">
-                          <TaskTimerButton taskId={task._id} employeeId={currentEmployeeId} currentTimer={currentTimer} status={task.status} />
-                          <button type="button" onClick={() => setManualTimeTask(task)} className="inline-flex items-center gap-1 text-[11px] font-medium text-primary-600 hover:underline dark:text-primary-400">
-                            <PlusCircle className="h-3 w-3" /> Manual time
-                          </button>
-                        </div>
-                      ) : null}
-
-                      {(canEdit || canDelete) && (
-                        <div className="flex gap-1">
-                          {canEdit && <IconButton onClick={() => { setEditing(task); setModalOpen(true); }} aria-label="Edit task"><Pencil className="h-4 w-4" /></IconButton>}
-                          {canDelete && <IconButton onClick={() => setDeleting(task)} aria-label="Delete task"><Trash2 className="h-4 w-4" /></IconButton>}
-                        </div>
-                      )}
+                      {!showTeamTime && !showPersonalTime && <p className="rounded-xl border border-line bg-muted/40 p-3 text-xs text-subtle">Time tracking is available to assigned employees.</p>}
                     </div>
                   </div>
                 </article>
@@ -393,7 +379,7 @@ export function TasksPage() {
         </section>
       </div>
 
-      <SelfManualWorkTimeModal task={manualTimeTask} onClose={() => setManualTimeTask(null)} />
+      <SelfManualWorkTimeModal task={timeDialog?.task ?? null} initialMode={timeDialog?.mode ?? 'manual'} onClose={() => setTimeDialog(null)} />
       <TaskFormModal isOpen={modalOpen} onClose={() => setModalOpen(false)} task={editing} defaultProjectId={projectFilter || undefined} canAssign={canAssign} currentEmployeeId={currentEmployeeId} />
       <ConfirmDialog
         isOpen={Boolean(deleting)}

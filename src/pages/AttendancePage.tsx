@@ -136,10 +136,11 @@ export function AttendancePage() {
     queryClient.invalidateQueries({ queryKey: ['dashboard'] });
   }
 
-  const checkInMutation = useMutation({ mutationFn: checkIn, onSuccess: invalidateToday });
-  const checkOutMutation = useMutation({ mutationFn: checkOut, onSuccess: invalidateToday });
-  const startBreakMutation = useMutation({ mutationFn: startBreak, onSuccess: invalidateToday });
-  const endBreakMutation = useMutation({ mutationFn: endBreak, onSuccess: invalidateToday });
+  const refreshAfterConflict = () => Promise.all(['attendance-today','attendance-history','attendance-team-history','current-timer','task-total-time','tasks','projects','work-time','analytics-report','dashboard'].map(key => queryClient.invalidateQueries({ queryKey: [key] })));
+  const checkInMutation = useMutation({ mutationFn: checkIn, onSuccess: invalidateToday, onError: refreshAfterConflict });
+  const checkOutMutation = useMutation({ mutationFn: checkOut, onSuccess: invalidateToday, onError: refreshAfterConflict });
+  const startBreakMutation = useMutation({ mutationFn: startBreak, onSuccess: invalidateToday, onError: refreshAfterConflict });
+  const endBreakMutation = useMutation({ mutationFn: endBreak, onSuccess: invalidateToday, onError: refreshAfterConflict });
   const mutationPending = checkInMutation.isPending || checkOutMutation.isPending || startBreakMutation.isPending || endBreakMutation.isPending;
   const mutationError = checkInMutation.error || checkOutMutation.error || startBreakMutation.error || endBreakMutation.error;
 
