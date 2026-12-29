@@ -162,6 +162,7 @@ export function TasksPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tasks'] });
       queryClient.invalidateQueries({ queryKey: ['tasks-summary'] });
+      for (const key of ['current-timer','task-total-time','projects','work-time','analytics-report','dashboard']) queryClient.invalidateQueries({ queryKey: [key] });
       setDeleting(null);
     },
   });

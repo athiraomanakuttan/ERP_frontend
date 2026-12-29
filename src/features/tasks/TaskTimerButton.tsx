@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import axios from 'axios';
 import { Play, Pause } from 'lucide-react';
@@ -33,6 +33,15 @@ export function TaskTimerButton({
   const queryClient = useQueryClient();
   const isRunningHere = currentTimer?.taskId === taskId;
   const isRunningElsewhere = Boolean(currentTimer) && !isRunningHere;
+  const wasRunning = useRef(isRunningHere);
+  useEffect(() => {
+    if (wasRunning.current && !isRunningHere) {
+      queryClient.invalidateQueries({ queryKey: ['task-total-time', taskId, employeeId] });
+      queryClient.invalidateQueries({ queryKey: ['tasks'] });
+      queryClient.invalidateQueries({ queryKey: ['work-time'] });
+    }
+    wasRunning.current = isRunningHere;
+  }, [isRunningHere, queryClient, taskId, employeeId]);
   const [errorMessage, setErrorMessage] = useState('');
   const [, forceTick] = useState(0);
 
@@ -63,14 +72,14 @@ export function TaskTimerButton({
     mutationFn: () => startTimer(taskId),
     onMutate: () => setErrorMessage(''),
     onSuccess: refreshTimerData,
-    onError: (error) => setErrorMessage(apiErrorMessage(error)),
+    onError: (error) => { setErrorMessage(apiErrorMessage(error)); refreshTimerData(); },
   });
 
   const pauseMutation = useMutation({
     mutationFn: () => pauseTimer(taskId),
     onMutate: () => setErrorMessage(''),
     onSuccess: refreshTimerData,
-    onError: (error) => setErrorMessage(apiErrorMessage(error)),
+    onError: (error) => { setErrorMessage(apiErrorMessage(error)); refreshTimerData(); },
   });
 
   const completedSeconds = isRunningHere

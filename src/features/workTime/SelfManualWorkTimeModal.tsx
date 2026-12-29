@@ -27,6 +27,9 @@ function endReasonLabel(reason?: string) {
     checkout: 'Checkout',
     break_start: 'Break',
     task_completed: 'Task completed',
+    task_closed: 'Task status changed or assignment removed',
+    stale_checkout: 'Missed checkout reconciled',
+    attendance_corrected: 'Attendance corrected',
     manual_entry: 'Manual entry',
     logout: 'Logout (legacy)',
   };
