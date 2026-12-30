@@ -39,9 +39,8 @@ export function AnnouncementsPage() {
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteAnnouncement(id),
-    onSuccess: () => {
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['announcements'] });
-      setDeleting(null);
     },
   });
 
@@ -102,7 +101,7 @@ export function AnnouncementsPage() {
         message={`Delete "${deleting?.title}"?`}
         confirmLabel="Delete"
         isLoading={deleteMutation.isPending}
-        onConfirm={() => deleting && deleteMutation.mutate(deleting._id)}
+        onConfirm={async () => { if (deleting) await deleteMutation.mutateAsync(deleting._id); }}
         onCancel={() => setDeleting(null)}
       />
     </div>

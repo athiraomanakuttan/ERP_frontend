@@ -80,9 +80,8 @@ export function HolidaysPage() {
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteHoliday(id),
-    onSuccess: () => {
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['holidays'] });
-      setDeleting(null);
     },
   });
 
@@ -166,7 +165,7 @@ export function HolidaysPage() {
       </div>
 
       <HolidayFormModal isOpen={modalOpen} onClose={() => { setModalOpen(false); setEditing(null); }} holiday={editing} />
-      <ConfirmDialog isOpen={Boolean(deleting)} title="Delete holiday" message={`Delete "${deleting?.name}"?`} confirmLabel="Delete" isLoading={deleteMutation.isPending} onConfirm={() => deleting && deleteMutation.mutate(deleting._id)} onCancel={() => setDeleting(null)} />
+      <ConfirmDialog isOpen={Boolean(deleting)} title="Delete holiday" message={`Delete "${deleting?.name}"?`} confirmLabel="Delete" isLoading={deleteMutation.isPending} onConfirm={async () => { if (deleting) await deleteMutation.mutateAsync(deleting._id); }} onCancel={() => setDeleting(null)} />
     </div>
   );
 }

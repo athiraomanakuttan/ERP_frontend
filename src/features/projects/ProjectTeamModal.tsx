@@ -26,7 +26,7 @@ export function ProjectTeamModal({ isOpen, onClose, project }: ProjectTeamModalP
 
   const removeMutation = useMutation({
     mutationFn: (employeeId: string) => removeTeamMember(project!._id, employeeId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['projects'] }),
+    onSettled: () => { void queryClient.invalidateQueries({ queryKey: ['projects'] }); },
   });
 
   if (!project) return null;
@@ -68,7 +68,7 @@ export function ProjectTeamModal({ isOpen, onClose, project }: ProjectTeamModalP
         message={`Remove ${removing?.firstName ?? ''} ${removing?.lastName ?? ''} from this project? Historical task/work records will be preserved.`}
         confirmLabel="Remove"
         isLoading={removeMutation.isPending}
-        onConfirm={() => removing && removeMutation.mutate(removing._id, { onSuccess: () => setRemoving(null) })}
+        onConfirm={async () => { if (removing) await removeMutation.mutateAsync(removing._id); }}
         onCancel={() => setRemoving(null)}
       />
     </Modal>

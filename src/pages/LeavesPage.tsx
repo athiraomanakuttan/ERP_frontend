@@ -132,19 +132,17 @@ export function LeavesPage() {
 
   const cancelMutation = useMutation({
     mutationFn: (id: string) => cancelLeaveRequest(id),
-    onSuccess: () => {
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['leave-requests-mine'] });
       queryClient.invalidateQueries({ queryKey: ['leave-balance-me'] });
       queryClient.invalidateQueries({ queryKey: ['leave-balance-employee'] });
-      setCancelling(null);
     },
   });
 
   const deleteTypeMutation = useMutation({
     mutationFn: (id: string) => deleteLeaveType(id),
-    onSuccess: () => {
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['leave-types'] });
-      setDeletingLeaveType(null);
     },
   });
 
@@ -266,8 +264,8 @@ export function LeavesPage() {
       <LeaveTypeModal isOpen={leaveTypeModalOpen} onClose={() => { setLeaveTypeModalOpen(false); setEditingLeaveType(null); }} leaveType={editingLeaveType} />
       <LeaveDecisionModal request={decisionTarget?.request ?? null} decision={decisionTarget?.decision ?? null} onClose={() => setDecisionTarget(null)} />
 
-      <ConfirmDialog isOpen={Boolean(cancelling)} title="Cancel leave request" message="Cancel this pending leave request?" confirmLabel="Cancel Request" isLoading={cancelMutation.isPending} onConfirm={() => cancelling && cancelMutation.mutate(cancelling._id)} onCancel={() => setCancelling(null)} />
-      <ConfirmDialog isOpen={Boolean(deletingLeaveType)} title="Delete leave type" message={`Delete "${deletingLeaveType?.name}"? Existing leave history will be preserved.`} confirmLabel="Delete" isLoading={deleteTypeMutation.isPending} onConfirm={() => deletingLeaveType && deleteTypeMutation.mutate(deletingLeaveType._id)} onCancel={() => setDeletingLeaveType(null)} />
+      <ConfirmDialog isOpen={Boolean(cancelling)} title="Cancel leave request" message="Cancel this pending leave request?" confirmLabel="Cancel Request" isLoading={cancelMutation.isPending} onConfirm={async () => { if (cancelling) await cancelMutation.mutateAsync(cancelling._id); }} onCancel={() => setCancelling(null)} />
+      <ConfirmDialog isOpen={Boolean(deletingLeaveType)} title="Delete leave type" message={`Delete "${deletingLeaveType?.name}"? Existing leave history will be preserved.`} confirmLabel="Delete" isLoading={deleteTypeMutation.isPending} onConfirm={async () => { if (deletingLeaveType) await deleteTypeMutation.mutateAsync(deletingLeaveType._id); }} onCancel={() => setDeletingLeaveType(null)} />
     </div>
   );
 }

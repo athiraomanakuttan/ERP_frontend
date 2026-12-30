@@ -44,9 +44,8 @@ export function ClientCompaniesPage() {
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteClientCompany(id),
-    onSuccess: () => {
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['client-companies'] });
-      setDeleting(null);
     },
   });
 
@@ -111,7 +110,7 @@ export function ClientCompaniesPage() {
         message={`Delete "${deleting?.companyName}"? Existing projects linked to it will keep their history.`}
         confirmLabel="Delete"
         isLoading={deleteMutation.isPending}
-        onConfirm={() => deleting && deleteMutation.mutate(deleting._id)}
+        onConfirm={async () => { if (deleting) await deleteMutation.mutateAsync(deleting._id); }}
         onCancel={() => setDeleting(null)}
       />
     </div>

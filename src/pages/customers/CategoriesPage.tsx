@@ -35,7 +35,7 @@ export function CategoriesPage() {
   });
   const remove = useMutation({
     mutationFn: deleteServiceCategory,
-    onSuccess: () => { setDeleteTarget(null); refresh(); },
+    onSettled: () => { void refresh(); },
   });
 
   const openAdd = () => { setEditing(null); setName(''); setError(''); setModalOpen(true); };
@@ -81,6 +81,6 @@ export function CategoriesPage() {
       <div className="space-y-3"><div><label className="mb-1 block text-sm font-medium text-heading">Category name <span className="text-red-500">*</span></label><Input value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Website Development" autoFocus/></div>{error&&<p className="text-sm text-red-600">{error}</p>}<p className="text-xs text-subtle">Renaming a category will not rewrite the category name already saved on older invoices.</p></div>
     </Modal>
 
-    <ConfirmDialog isOpen={!!deleteTarget} title="Delete category?" message={`${deleteTarget?.name ?? 'This category'} will no longer be available for new invoice items. Existing invoices keep their saved category.`} confirmLabel="Delete" onCancel={()=>setDeleteTarget(null)} onConfirm={()=>deleteTarget&&remove.mutate(deleteTarget.id)}/>
+    <ConfirmDialog isOpen={!!deleteTarget} title="Delete category?" message={`${deleteTarget?.name ?? 'This category'} will no longer be available for new invoice items. Existing invoices keep their saved category.`} confirmLabel="Delete" isLoading={remove.isPending} onCancel={()=>setDeleteTarget(null)} onConfirm={async()=>{if(deleteTarget) await remove.mutateAsync(deleteTarget.id);}}/>
   </div>;
 }

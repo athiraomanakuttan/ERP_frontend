@@ -75,9 +75,8 @@ export function ProjectsPage() {
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteProject(id),
-    onSuccess: () => {
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['projects'] });
-      setDeleting(null);
     },
   });
 
@@ -177,7 +176,7 @@ export function ProjectsPage() {
         message={`Delete "${deleting?.name}"? Its tasks and history are preserved but the project will no longer be listed.`}
         confirmLabel="Delete"
         isLoading={deleteMutation.isPending}
-        onConfirm={() => deleting && deleteMutation.mutate(deleting._id)}
+        onConfirm={async () => { if (deleting) await deleteMutation.mutateAsync(deleting._id); }}
         onCancel={() => setDeleting(null)}
       />
     </div>

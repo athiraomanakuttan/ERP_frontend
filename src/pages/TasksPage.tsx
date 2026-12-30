@@ -152,11 +152,10 @@ export function TasksPage() {
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteTask(id),
-    onSuccess: () => {
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['tasks'] });
       queryClient.invalidateQueries({ queryKey: ['tasks-summary'] });
       for (const key of ['current-timer','task-total-time','projects','work-time','analytics-report','dashboard']) queryClient.invalidateQueries({ queryKey: [key] });
-      setDeleting(null);
     },
   });
 
@@ -387,7 +386,7 @@ export function TasksPage() {
         message={`Delete "${deleting?.title}"? This cannot be undone.`}
         confirmLabel="Delete"
         isLoading={deleteMutation.isPending}
-        onConfirm={() => deleting && deleteMutation.mutate(deleting._id)}
+        onConfirm={async () => { if (deleting) await deleteMutation.mutateAsync(deleting._id); }}
         onCancel={() => setDeleting(null)}
       />
     </div>
