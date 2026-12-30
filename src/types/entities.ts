@@ -187,6 +187,7 @@ export type NotificationType =
   | 'leave_requested'
   | 'leave_approved'
   | 'leave_rejected'
+  | 'leave_upcoming'
   | 'announcement_published';
 
 export interface AppNotification {

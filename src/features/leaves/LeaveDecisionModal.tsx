@@ -23,6 +23,7 @@ export function LeaveDecisionModal({ request, decision, onClose }: LeaveDecision
     mutationFn: () => decideLeaveRequest(request!._id, decision!, note || undefined),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['leave-requests-pending'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       queryClient.invalidateQueries({ queryKey: ['leave-requests-mine'] });
       queryClient.invalidateQueries({ queryKey: ['leave-balance-me'] });
       queryClient.invalidateQueries({ queryKey: ['leave-balance-employee'] });
