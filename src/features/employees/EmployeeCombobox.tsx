@@ -12,6 +12,10 @@ interface EmployeeComboboxProps {
   value?: string; // selected employee id
   initialLabel?: string; // display name when value is set but not yet searched
   onChange: (id: string | undefined) => void;
+  selfOption?: EmployeeRef;
+  canSearchEmployees?: boolean;
+  excludedIds?: string[];
+  excludeAdmins?: boolean;
 }
 
 /**
@@ -20,7 +24,7 @@ interface EmployeeComboboxProps {
  * matching page (max 20, capped server-side) is fetched, and only after
  * the person pauses typing.
  */
-export function EmployeeCombobox({ label, value, initialLabel, onChange }: EmployeeComboboxProps) {
+export function EmployeeCombobox({ label, value, initialLabel, onChange, selfOption, canSearchEmployees = true, excludedIds = [], excludeAdmins = false }: EmployeeComboboxProps) {
   const [query, setQuery] = useState('');
   const [isOpen, setIsOpen] = useState(false);
   const [selectedLabel, setSelectedLabel] = useState(initialLabel ?? '');
@@ -28,12 +32,23 @@ export function EmployeeCombobox({ label, value, initialLabel, onChange }: Emplo
 
   const debouncedQuery = useDebouncedValue(query, 300);
 
-  const { data: results = [], isFetching } = useQuery({
-    queryKey: ['employee-search', debouncedQuery],
-    queryFn: () => searchEmployees(debouncedQuery),
-    enabled: debouncedQuery.trim().length >= 2,
+  const { data: remoteResults = [], isFetching, isError } = useQuery({
+    queryKey: ['employee-search', debouncedQuery, excludeAdmins],
+    queryFn: () => searchEmployees(debouncedQuery, excludeAdmins),
+    enabled: canSearchEmployees && debouncedQuery.trim().length >= 2,
     staleTime: 30_000, // repeated searches for the same term within 30s reuse cache
   });
+
+  const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const selfMatches = selfOption && tokens.every(token =>
+    [selfOption.firstName, selfOption.lastName, selfOption.email].some(field => field?.toLowerCase().includes(token)));
+  const results = [
+    ...(selfMatches && selfOption ? [selfOption] : []),
+    ...(canSearchEmployees && debouncedQuery === query ? remoteResults : []),
+  ].filter((employee, i, all) =>
+    !(excludeAdmins && 'isAdmin' in employee && employee.isAdmin === true)
+    && !excludedIds.includes(employee._id)
+    && all.findIndex(e => e._id === employee._id) === i);
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -86,12 +101,12 @@ export function EmployeeCombobox({ label, value, initialLabel, onChange }: Emplo
           </div>
           {isOpen && debouncedQuery.trim().length >= 2 && (
             <div className="absolute z-10 mt-1 max-h-48 w-full overflow-y-auto rounded-lg border border-line bg-surface shadow-floating">
-              {isFetching ? (
+              {isFetching && results.length === 0 ? (
                 <div className="p-3">
                   <Spinner className="mx-auto h-4 w-4" />
                 </div>
               ) : results.length === 0 ? (
-                <p className="p-3 text-sm text-faint">No matches</p>
+                <p className="p-3 text-sm text-faint">{isError ? "Employee search unavailable. Please try again." : "No matches"}</p>
               ) : (
                 results.map((r) => (
                   <button
@@ -100,7 +115,7 @@ export function EmployeeCombobox({ label, value, initialLabel, onChange }: Emplo
                     onClick={() => select(r)}
                     className="block w-full px-3 py-2 text-left text-sm text-body transition-colors hover:bg-surface-hover"
                   >
-                    {r.firstName} {r.lastName ?? ''} <span className="text-faint">— {r.email}</span>
+                    {r.firstName} {r.lastName ?? ''} {r._id === selfOption?._id && <span className="text-primary-600">(You)</span>} <span className="text-faint">— {r.email}</span>
                   </button>
                 ))
               )}

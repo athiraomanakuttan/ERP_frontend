@@ -25,8 +25,8 @@ export function InvoicesPage(){
  const q=useQuery({queryKey:['invoices',search,status,fromDate,toDate,sortBy,sortOrder,page],queryFn:()=>listInvoices({search:search||undefined,status:status||undefined,fromDate:fromDate||undefined,toDate:toDate||undefined,sortBy:sortBy||undefined,sortOrder:sortBy?sortOrder:undefined,page,limit:16})});
  const refresh=()=>qc.invalidateQueries({queryKey:['invoices']});
  const issue=useMutation({mutationFn:issueInvoice,onSuccess:refresh});
- const remove=useMutation({mutationFn:deleteInvoice,onSuccess:()=>{refresh();setConfirm(null)}});
- const cancel=useMutation({mutationFn:cancelInvoice,onSuccess:()=>{refresh();setConfirm(null)}});
+ const remove=useMutation({mutationFn:deleteInvoice,onSettled:()=>{void refresh()}});
+ const cancel=useMutation({mutationFn:cancelInvoice,onSettled:()=>{void refresh()}});
  const meta=q.data?.meta;
  const reset=()=>{setSearch('');setStatus('');setFromDate('');setToDate('');setSortBy('');setSortOrder('desc');setPage(1)};
  const changeSort=(value:string)=>{const next=value as typeof sortBy;setSortBy(next);setSortOrder(next==='dueDate'?'asc':'desc');setPage(1)};
@@ -75,6 +75,6 @@ export function InvoicesPage(){
    {detailModal?.type==='followups'&&<InvoiceFollowUps expanded invoiceId={detailModal.invoice._id} customer={typeof detailModal.invoice.customer==='string'?undefined:detailModal.invoice.customer as Customer}/>} 
   </Modal>
 
-  <ConfirmDialog isOpen={!!confirm} title={confirm?.kind==='delete'?'Delete invoice?':'Cancel invoice?'} message={confirm?.kind==='delete'?'The invoice will be soft-deleted.':'The invoice will remain in history and no longer be collectible.'} confirmLabel={confirm?.kind==='delete'?'Delete':'Cancel invoice'} onCancel={()=>setConfirm(null)} onConfirm={()=>confirm&&(confirm.kind==='delete'?remove.mutate(confirm.id):cancel.mutate(confirm.id))}/>
+  <ConfirmDialog isOpen={!!confirm} title={confirm?.kind==='delete'?'Delete invoice?':'Cancel invoice?'} message={confirm?.kind==='delete'?'The invoice will be soft-deleted.':'The invoice will remain in history and no longer be collectible.'} confirmLabel={confirm?.kind==='delete'?'Delete':'Cancel invoice'} isLoading={remove.isPending||cancel.isPending} onCancel={()=>setConfirm(null)} onConfirm={async()=>{if(confirm) await (confirm.kind==='delete'?remove.mutateAsync(confirm.id):cancel.mutateAsync(confirm.id));}}/>
  </div>;
 }

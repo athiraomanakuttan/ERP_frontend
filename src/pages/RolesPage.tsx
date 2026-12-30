@@ -20,9 +20,8 @@ export function RolesPage() {
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteRole(id),
-    onSuccess: () => {
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['roles'] });
-      setDeletingRole(null);
     },
   });
 
@@ -70,7 +69,7 @@ export function RolesPage() {
         message={`Delete "${deletingRole?.name}"? Employees currently assigned this role will need a new one.`}
         confirmLabel="Delete"
         isLoading={deleteMutation.isPending}
-        onConfirm={() => deletingRole && deleteMutation.mutate(deletingRole._id)}
+        onConfirm={async () => { if (deletingRole) await deleteMutation.mutateAsync(deletingRole._id); }}
         onCancel={() => setDeletingRole(null)}
       />
     </div>

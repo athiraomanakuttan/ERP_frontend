@@ -111,7 +111,7 @@ export function ClientCompanyFormModal({ isOpen, onClose, clientCompany }: Clien
         message={`Deactivate \"${clientCompany?.companyName ?? form.companyName}\"? It will remain in historical records but will no longer be active.`}
         confirmLabel="Deactivate"
         isLoading={mutation.isPending}
-        onConfirm={() => { setConfirmDeactivate(false); mutation.mutate(); }}
+        onConfirm={async () => { await mutation.mutateAsync(); }}
         onCancel={() => setConfirmDeactivate(false)}
       />
     </Modal>

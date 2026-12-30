@@ -75,9 +75,8 @@ export function ProjectsPage() {
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteProject(id),
-    onSuccess: () => {
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['projects'] });
-      setDeleting(null);
     },
   });
 
@@ -119,7 +118,7 @@ export function ProjectsPage() {
       className: 'text-right',
       render: (p) => (
         <div className="flex justify-end gap-1">
-          {canAssign && <Button variant="ghost" size="sm" onClick={() => setManagingTeamId(p._id)}>
+          {(canAssign || (permissions.includes('tasks:create') && currentUser?.id === (typeof p.createdBy === 'string' ? p.createdBy : p.createdBy?._id))) && <Button variant="ghost" size="sm" onClick={() => setManagingTeamId(p._id)}>
             <Users className="h-3.5 w-3.5" />
             Team
           </Button>}
@@ -169,7 +168,7 @@ export function ProjectsPage() {
       {isFetching && !isLoading && <p className="text-xs text-faint">Refreshing…</p>}
 
       <ProjectFormModal isOpen={modalOpen} onClose={() => setModalOpen(false)} project={editing} canAssign={canAssign} />
-      <ProjectTeamModal isOpen={Boolean(managingTeamId)} onClose={() => setManagingTeamId(null)} project={managingProject} />
+      <ProjectTeamModal isOpen={Boolean(managingTeamId)} onClose={() => setManagingTeamId(null)} project={managingProject} canAssign={canAssign} />
 
       <ConfirmDialog
         isOpen={Boolean(deleting)}
@@ -177,7 +176,7 @@ export function ProjectsPage() {
         message={`Delete "${deleting?.name}"? Its tasks and history are preserved but the project will no longer be listed.`}
         confirmLabel="Delete"
         isLoading={deleteMutation.isPending}
-        onConfirm={() => deleting && deleteMutation.mutate(deleting._id)}
+        onConfirm={async () => { if (deleting) await deleteMutation.mutateAsync(deleting._id); }}
         onCancel={() => setDeleting(null)}
       />
     </div>

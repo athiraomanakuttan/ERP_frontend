@@ -68,14 +68,13 @@ export function EmployeesPage() {
 
   const statusMutation = useMutation({
     mutationFn: ({ id, status }: { id: string; status: 'active' | 'inactive' }) => setEmployeeStatus(id, status),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['employees'] }),
+    onSettled: () => { void queryClient.invalidateQueries({ queryKey: ['employees'] }); },
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteEmployee(id),
-    onSuccess: () => {
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['employees'] });
-      setDeletingEmployee(null);
     },
   });
 
@@ -211,12 +210,9 @@ export function EmployeesPage() {
         message={`Deactivate ${deactivatingEmployee?.firstName} ${deactivatingEmployee?.lastName ?? ''}? They will no longer be able to log in until reactivated.`}
         confirmLabel="Deactivate"
         isLoading={statusMutation.isPending}
-        onConfirm={() => {
+        onConfirm={async () => {
           if (!deactivatingEmployee) return;
-          statusMutation.mutate(
-            { id: deactivatingEmployee._id, status: 'inactive' },
-            { onSuccess: () => setDeactivatingEmployee(null) }
-          );
+          await statusMutation.mutateAsync({ id: deactivatingEmployee._id, status: 'inactive' });
         }}
         onCancel={() => setDeactivatingEmployee(null)}
       />
@@ -227,7 +223,7 @@ export function EmployeesPage() {
         message={`Remove ${deletingEmployee?.firstName} ${deletingEmployee?.lastName ?? ''}? Their historical records (attendance, tasks, leave) are preserved.`}
         confirmLabel="Remove"
         isLoading={deleteMutation.isPending}
-        onConfirm={() => deletingEmployee && deleteMutation.mutate(deletingEmployee._id)}
+        onConfirm={async () => { if (deletingEmployee) await deleteMutation.mutateAsync(deletingEmployee._id); }}
         onCancel={() => setDeletingEmployee(null)}
       />
     </div>

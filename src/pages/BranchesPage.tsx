@@ -20,9 +20,8 @@ export function BranchesPage() {
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteBranch(id),
-    onSuccess: () => {
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['branches'] });
-      setDeletingBranch(null);
     },
   });
 
@@ -77,7 +76,7 @@ export function BranchesPage() {
         message={`Delete "${deletingBranch?.name}"? Employees assigned to this branch will need to be reassigned.`}
         confirmLabel="Delete"
         isLoading={deleteMutation.isPending}
-        onConfirm={() => deletingBranch && deleteMutation.mutate(deletingBranch._id)}
+        onConfirm={async () => { if (deletingBranch) await deleteMutation.mutateAsync(deletingBranch._id); }}
         onCancel={() => setDeletingBranch(null)}
       />
     </div>
