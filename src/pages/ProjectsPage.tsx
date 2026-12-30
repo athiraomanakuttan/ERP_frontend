@@ -118,7 +118,7 @@ export function ProjectsPage() {
       className: 'text-right',
       render: (p) => (
         <div className="flex justify-end gap-1">
-          {canAssign && <Button variant="ghost" size="sm" onClick={() => setManagingTeamId(p._id)}>
+          {(canAssign || (permissions.includes('tasks:create') && currentUser?.id === (typeof p.createdBy === 'string' ? p.createdBy : p.createdBy?._id))) && <Button variant="ghost" size="sm" onClick={() => setManagingTeamId(p._id)}>
             <Users className="h-3.5 w-3.5" />
             Team
           </Button>}
@@ -168,7 +168,7 @@ export function ProjectsPage() {
       {isFetching && !isLoading && <p className="text-xs text-faint">Refreshing…</p>}
 
       <ProjectFormModal isOpen={modalOpen} onClose={() => setModalOpen(false)} project={editing} canAssign={canAssign} />
-      <ProjectTeamModal isOpen={Boolean(managingTeamId)} onClose={() => setManagingTeamId(null)} project={managingProject} />
+      <ProjectTeamModal isOpen={Boolean(managingTeamId)} onClose={() => setManagingTeamId(null)} project={managingProject} canAssign={canAssign} />
 
       <ConfirmDialog
         isOpen={Boolean(deleting)}

@@ -80,6 +80,7 @@ export function ProjectFormModal({ isOpen, onClose, project, canAssign = false }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['projects'] });
+      queryClient.invalidateQueries({ queryKey: ['projects-picker'] });
       onClose();
     },
   });

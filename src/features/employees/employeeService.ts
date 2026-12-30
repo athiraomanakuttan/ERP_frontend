@@ -36,9 +36,9 @@ export async function listEmployees(params: EmployeeListParams): Promise<Paginat
 }
 
 /** Lightweight typeahead search (Reporting Manager / Team Lead pickers) - capped server-side at 20 results. */
-export async function searchEmployees(query: string): Promise<EmployeeRef[]> {
+export async function searchEmployees(query: string, excludeAdmins = false): Promise<EmployeeRef[]> {
   if (!query.trim()) return [];
-  const { data } = await apiClient.get('/employees/search', { params: { q: query } });
+  const { data } = await apiClient.get('/employees/search', { params: { q: query, ...(excludeAdmins ? { excludeAdmins: true } : {}) } });
   return data.data;
 }
 

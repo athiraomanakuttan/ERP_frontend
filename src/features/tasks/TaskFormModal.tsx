@@ -11,7 +11,7 @@ import { taskSchema } from './task.schema';
 import { scrollToFirstError, zodFieldErrors } from '@/utils/validation';
 import { createTask, updateTask, TaskPayload } from './taskService';
 import { listProjects } from '@/features/projects/projectService';
-import { Task, EmployeeRef } from '@/types/entities';
+import { Task, EmployeeRef, Project } from '@/types/entities';
 
 interface TaskFormModalProps {
   isOpen: boolean;
@@ -21,6 +21,8 @@ interface TaskFormModalProps {
   canAssign?: boolean;
   currentEmployeeId?: string;
 }
+
+const emptyProjects: Project[] = [];
 
 const emptyForm: TaskPayload = {
   title: '',
@@ -47,11 +49,11 @@ export function TaskFormModal({ isOpen, onClose, task, defaultProjectId, canAssi
     staleTime: 2 * 60_000,
     enabled: isOpen,
   });
-  const projects = projectPage?.items ?? [];
+  const projects = projectPage?.items ?? emptyProjects;
 
   const selectedProject = projects.find((p) => p._id === form.project);
   const eligibleMembers: EmployeeRef[] = useMemo(
-    () => (selectedProject?.teamMembers.filter((m): m is EmployeeRef => typeof m !== 'string') ?? []),
+    () => (selectedProject?.teamMembers.filter((m): m is EmployeeRef => Boolean(m) && typeof m !== 'string') ?? []),
     [selectedProject]
   );
 
@@ -67,13 +69,17 @@ export function TaskFormModal({ isOpen, onClose, task, defaultProjectId, canAssi
         dueDate: task.dueDate?.slice(0, 10) ?? '',
       });
     } else {
-      const defaultProject = projects.find((p) => p._id === defaultProjectId);
-      const defaultMemberIds = defaultProject?.teamMembers.map((m) => (typeof m === 'string' ? m : m._id)) ?? [];
-      const defaultAssignees = !canAssign && currentEmployeeId && defaultMemberIds.includes(currentEmployeeId) ? [currentEmployeeId] : [];
-      setForm({ ...emptyForm, project: defaultProjectId ?? '', assignees: defaultAssignees });
+      setForm({ ...emptyForm, project: defaultProjectId ?? '' });
     }
     setErrors({});
-  }, [isOpen, task, defaultProjectId, canAssign, currentEmployeeId, projects]);
+  }, [isOpen, task, defaultProjectId]);
+
+  // Membership is fetched asynchronously. Select self when that is the only
+  // permitted assignee, without resetting the user's title/description on refetch.
+  useEffect(() => {
+    if (!isOpen || isEdit || canAssign || !currentEmployeeId || !eligibleMembers.some(member => member._id === currentEmployeeId)) return;
+    setForm(prev => prev.project === selectedProject?._id && prev.assignees.length === 0 ? { ...prev, assignees: [currentEmployeeId] } : prev);
+  }, [isOpen, isEdit, canAssign, currentEmployeeId, eligibleMembers, selectedProject?._id]);
 
   const mutation = useMutation({
     mutationFn: () => {
@@ -112,7 +118,7 @@ export function TaskFormModal({ isOpen, onClose, task, defaultProjectId, canAssi
 
   function handleProjectChange(projectId: string) {
     const project = projects.find((p) => p._id === projectId);
-    const memberIds = project?.teamMembers.map((m) => (typeof m === 'string' ? m : m._id)) ?? [];
+    const memberIds = project?.teamMembers.filter(Boolean).map((m) => (typeof m === 'string' ? m : m._id)) ?? [];
     const selfAssignees = !canAssign && currentEmployeeId && memberIds.includes(currentEmployeeId) ? [currentEmployeeId] : [];
     // Without Task Assign permission, creation is limited to a self-assigned task.
     setForm((prev) => ({ ...prev, project: projectId, assignees: selfAssignees }));
