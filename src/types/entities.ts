@@ -110,8 +110,8 @@ export interface CurrentTimer {
 
 export interface WorkSession {
   _id: string;
-  task: { _id: string; title: string; project?: { _id: string; name: string } | string } | string;
-  employee: EmployeeRef | string;
+  task: { _id: string; title: string; project?: { _id: string; name: string } | string | null } | string | null;
+  employee: EmployeeRef | string | null;
   startTime: string;
   endTime?: string | null;
   durationSeconds?: number | null;
